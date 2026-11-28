@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GR III 早見</title>
+<meta name="theme-color" content="#0b0d10">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{
+  --bg:#0b0d10; --surface:#151a20; --surface2:#1c232b; --line:#2b333d;
+  --text:#eceef1; --muted:#9aa4af; --blue:#3b82f6; --blue-soft:#93c5fd; --yellow:#fbbf24;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text)}
+body{font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;font-size:16px;line-height:1.6;
+  padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+header{padding:16px 16px 8px}
+h1{font-size:20px;margin:0;letter-spacing:.04em}
+h1 small{font-size:12px;color:var(--muted);font-weight:400;margin-left:8px}
+.ucards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:8px 16px 4px}
+.ucard{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px}
+.ucard b{display:block;color:var(--blue-soft);font-size:15px}
+.ucard span{display:block;font-size:12px;color:var(--muted);line-height:1.4}
+.ucard .v{color:var(--text);font-size:13px;font-weight:600}
+main{padding:8px 16px}
+section[hidden]{display:none}
+h2{font-size:15px;color:var(--muted);margin:18px 0 8px;font-weight:600;letter-spacing:.06em}
+details{background:var(--surface);border:1px solid var(--line);border-radius:10px;margin:0 0 8px;overflow:hidden}
+summary{list-style:none;cursor:pointer;padding:12px 14px;display:flex;align-items:center;gap:10px;min-height:48px}
+summary::-webkit-details-marker{display:none}
+summary .t{flex:1;font-weight:600}
+summary::after{content:"＋";color:var(--muted)}
+details[open] summary::after{content:"－"}
+details[open] summary{border-bottom:1px solid var(--line)}
+.badge{display:inline-block;min-width:44px;text-align:center;font-weight:700;font-size:14px;padding:2px 8px;border-radius:6px;
+  background:var(--blue);color:#fff;white-space:nowrap}
+.badge.alt{background:transparent;border:2px solid var(--blue);color:var(--blue-soft)}
+.body{padding:10px 14px 14px}
+.body h3{font-size:13px;color:var(--muted);margin:8px 0 4px;font-weight:600}
+.body ol,.body ul{margin:0;padding-left:1.3em}
+.body li{margin:2px 0}
+.do li::marker{color:var(--yellow);font-weight:700}
+.key{color:var(--yellow);font-weight:700}
+table{width:100%;border-collapse:collapse;font-size:13px;margin:4px 0 12px;table-layout:fixed}
+table.u4 th:first-child,table.u4 td:first-child{width:34%}
+table.kv td:first-child{width:40%}
+th,td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:12px}
+td.diff{color:var(--yellow);font-weight:700}
+td:first-child{color:var(--muted)}
+.note{font-size:12px;color:var(--muted);margin:12px 0}
+.reset{background:var(--surface2);border:1px solid var(--blue);border-radius:10px;padding:10px 14px;margin:8px 0 12px;font-size:14px}
+.reset b{color:var(--blue-soft)}
+nav{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);background:#0f1318;border-top:1px solid var(--line);
+  padding-bottom:env(safe-area-inset-bottom)}
+nav button{background:none;border:0;color:var(--muted);font:inherit;font-size:14px;padding:12px 0 14px;min-height:56px}
+nav button[aria-selected="true"]{color:var(--text);box-shadow:inset 0 3px 0 var(--blue)}
+</style>
+</head>
+<body>
+<header>
+  <h1>GR III 早見<small>季代ちゃん用・Ver1.81</small></h1>
+</header>
+<div class="ucards" id="ucards"></div>
+<main>
+  <section id="tab-scene"></section>
+  <section id="tab-trouble" hidden></section>
+  <section id="tab-settings" hidden></section>
+  <section id="tab-ops" hidden></section>
+</main>
+<nav role="tablist">
+  <button role="tab" data-tab="scene" aria-selected="true">場面</button>
+  <button role="tab" data-tab="trouble" aria-selected="false">困った</button>
+  <button role="tab" data-tab="settings" aria-selected="false">設定</button>
+  <button role="tab" data-tab="ops" aria-selected="false">操作</button>
+</nav>
+<script>
+// ===== 中身（直すときはここだけ） =====
+const UMODES = [
+  {id:'U1', name:'MOVE', v:'Tv 1/250', s:'連写・〜ISO12800'},
+  {id:'U2', name:'STILL', v:'Av F2.8', s:'1コマ・低速1/125'},
+  {id:'U3', name:'SNAP', v:'Av F5.6', s:'一気押し＝1.5m'},
+];
+
+const RESET = '変えた設定は、<b>モードダイヤルを別の位置へ回してから戻す</b>と、登録した値に戻ります。';
+
+const SCENES = [
+  {group:'家の中', items:[
+    {t:'動き回る（寝返り・ずりばい）', u:['U1'], do:['押し続けて連写'],
+     tips:['距離が変わったら指を離して、半押ししなおす（ピントが合いなおす）','半押しで顔に枠が出てから押す','目の高さまで下がる（床に寝そべる）']},
+    {t:'寝顔', u:['U2'], do:['そのまま1枚ずつ'],
+     tips:['音・AF補助光・電源ランプはオフにしてある','窓の光が横から当たる向きだとやわらかく写る','もっと寄るなら「寄る」の「寝顔に0.3mまで寄る」']},
+    {t:'授乳・抱っこ', u:['U2'], do:['そのまま1枚ずつ'], tips:['手足をよく動かしはじめたらU1へ']},
+    {t:'窓際の逆光（顔が暗い）', u:['U1','U2'], do:['ADJレバーを左右に倒して露出補正を<span class="key">＋0.7</span>（足りなければ＋1.0）'],
+     tips:['外が白く飛ぶのは気にしない＝顔を優先','ダイヤルを回しなおせば0に戻る']},
+    {t:'夜の部屋（電球色）', u:['U1'], do:['部屋の明かりを全部つける','照明の真下・明るい側から撮る'],
+     tips:['暗いとISOが上がってざらつく。ぶれるよりはまし','黄色すぎるときは「困った」の「色が黄色い・青い」']},
+  ]},
+  {group:'お出かけ', items:[
+    {t:'公園・晴れ', u:['U3'], do:['腰の高さに構えて、のぞかずにシャッターを<span class="key">一気に押す</span>（1.5mにピント）','1.5mより近いときは、半押ししてから撮る'],
+     tips:['のぞいて撮りたいときはU1（外でもそのまま使える）']},
+    {t:'日陰・曇り', u:['U1'], do:['そのまま連写'], tips:['外でも1/250で止まる。明るさはカメラが合わせる']},
+    {t:'建物の中（モール・施設）', u:['U1'], do:['そのまま連写'], tips:['暗い所ほどISOが上がる']},
+    {t:'車の中（チャイルドシート）', u:['U2'], do:['窓が後ろにあるときは露出補正<span class="key">＋0.7</span>'], tips:['手足を動かすならU1']},
+  ]},
+  {group:'寄る', items:[
+    {t:'手や足のアップ', u:['U2'], do:['上ボタン（マクロ）を押す＝6〜12cmまで寄れる','撮り終えたら、もう一度上ボタンで戻す'],
+     tips:['マクロ中は一気押しスナップは働かない']},
+    {t:'寝顔に0.3mまで寄る', u:['U3'], do:['ADJレバーを押しこむ→スナップ撮影距離→<span class="key">0.3m</span>','顔から約30cmに構え、のぞかずに一気押し'],
+     tips:['ダイヤルを回しなおせば1.5mに戻る','28mmは近いと顔がゆがむ。気になるなら次の「顔を大きく撮る」']},
+    {t:'顔を大きく撮る', u:['U1','U2'], do:['Fnボタンを押してクロップ（35mm・50mm）を選ぶ'],
+     tips:['50cmより近づかずに、写す範囲を狭める','クロップすると画素数は減る']},
+  ]},
+  {group:'家族写真', items:[
+    {t:'3人で撮る（セルフタイマー）', u:['U2'],
+     do:['前ダイヤルで<span class="key">F4</span>（3人の顔の前後にピントが合いやすい）','右ボタン（ドライブ）→セルフタイマー→10秒','カメラを胸の高さ・約1.5〜2mの所に置く（棚・カバンの上）','シャッターを押して10秒で撮れる'],
+     tips:['3人の顔をカメラから同じくらいの距離に','撮り終えたらダイヤルを回しなおせばセルフタイマーも戻る']},
+    {t:'季代ちゃんと可奈さん', u:['U2'], do:['2人の顔をカメラから同じ距離に'], tips:['動くならU1']},
+  ]},
+];
+
+const TROUBLES = [
+  {t:'ぶれた（季代ちゃんだけ）', do:['U1にする','それでもぶれるなら前ダイヤルで<span class="key">1/500</span>'], tips:['手足の速い動きは1/500']},
+  {t:'ぶれた（全体が）', do:['両手で持って、わきをしめる','U2でぶれるならU1'], tips:['手ぶれ補正は手の揺れにだけ効く']},
+  {t:'ざらつく', do:['明かりを増やす・窓に近づく','動かない場面ならU2（ISOが低く済む）'], tips:['ISOは画面の右下で見られる']},
+  {t:'顔にピントが来ない', do:['半押しして、顔に枠が出るか見る','出ないなら近づく（顔が小さすぎる）'], tips:['横顔・後ろ向きは顔/瞳検出が効かない']},
+  {t:'顔が暗い（逆光）', do:['ADJレバーで露出補正<span class="key">＋0.7〜＋1.0</span>'], tips:['ダイヤルを回しなおせば0に戻る']},
+  {t:'白く飛ぶ', do:['ADJレバーで露出補正<span class="key">－0.3〜－0.7</span>'], tips:[]},
+  {t:'色が黄色い・青い', do:['下ボタン（ホワイトバランス）','黄色すぎる→白熱灯','青すぎる→日陰か曇天'], tips:['ダイヤルを回しなおせば戻る']},
+  {t:'電池がすぐ減る', do:['予備の電池（DB-110）を1本持つ'], tips:['約200枚で空になる']},
+];
+
+const D = '◆'; // U1〜U3で違う項目
+const SETTINGS = [
+  {sec:'A1 フォーカス設定', rows:[
+    ['フォーカス','オートエリアAF','同','同'],
+    ['顔/瞳検出','オン','同','同'],
+    ['AF補助光','オフ','同','同'],
+    ['スナップ撮影距離','1.5m','同','同'],
+    [D+'フルプレススナップ','オフ','オフ','オン'],
+    ['フォーカスアシスト','オフ','同','同'],
+  ]},
+  {sec:'A2 露出設定', rows:[
+    [D+'露出モード','Tv','Av','Av'],
+    [D+'値（前ダイヤル）','1/250','F2.8','F5.6'],
+    ['露出補正','0','0','0'],
+    ['測光モード','分割','同','同'],
+    [D+'ISO上限／下限','12800／100','6400／100','6400／100'],
+    [D+'低速限界値','1/250','1/125','1/500'],
+    ['プログラムライン','ノーマル','同','同'],
+    ['NDフィルター','オート','同','同'],
+    ['連動外の自動補正','オン','同','同'],
+    ['測距点と露出の関連付け','オン','同','同'],
+  ]},
+  {sec:'A3〜A7', rows:[
+    ['ホワイトバランス','オートWB','同','同'],
+    ['白熱灯下のオートWB','弱','同','同'],
+    [D+'ドライブ','連続撮影','1コマ','連続撮影'],
+    ['マクロ／セルフタイマー','オフ','同','同'],
+    ['ローパスセレクター','オフ','同','同'],
+    [D+'記録形式','JPEG','RAW+JPEG','JPEG'],
+    ['アスペクト比／クロップ','3:2／オフ','同','同'],
+    ['JPEGサイズ／色空間','L／sRGB','同','同'],
+    ['イメージコントロール','スタンダード','同','同'],
+    ['周辺光量補正','オン','同','同'],
+    ['ハイライト／シャドー補正','オート','同','同'],
+    ['ノイズ低減（長秒・高感度）','オート','同','同'],
+    ['Shake Reduction','オン','同','同'],
+    ['自動水平補正','オン','同','同'],
+  ]},
+  {sec:'D2・D3（3つとも同じ）', rows:[
+    ['ADJモード設定','設定3＝スナップ撮影距離','同','同'],
+    ['Fnボタン','クロップ','同','同'],
+    ['シャッターボタン設定','AF作動','同','同'],
+    ['十字キー優先動作','ダイレクトキー優先','同','同'],
+    ['シャッターボタン確定','オン','同','同'],
+    ['タッチAF','測距点移動','同','同'],
+    ['グリッド','9分割','同','同'],
+  ]},
+];
+const GLOBAL = [
+  ['クイックビュー','0.5秒'],['測距位置拡大','オン'],['フリッカー低減','50Hz'],['フォルダー名','日付'],
+  ['電源ボタンランプ','オフ'],['音量','0'],['スリープ／オートパワーオフ','1分／3分'],
+];
+
+const OPS = [
+  ['前電子ダイヤル（シャッターの前）','Tv＝シャッター速度／Av＝絞り'],
+  ['ADJレバー 左右','露出補正'],
+  ['ADJレバー 押しこむ','1 イメージコントロール・2 フォーカス・3 スナップ撮影距離・4 記録形式・5 アウトドアモニター'],
+  ['上ボタン','マクロ'],
+  ['右ボタン','ドライブ（連写・セルフタイマー）'],
+  ['下ボタン','ホワイトバランス'],
+  ['左ボタン','ISO'],
+  ['Fnボタン','クロップ'],
+  ['DISP','表示の切り替え'],
+  ['再生ボタン','撮った写真を見る'],
+];
+const REGISTER = [
+  'ダイヤルをTv（U2・U3はAv）にして、設定タブの値に合わせる',
+  'MENU→D1［設定登録］→BOX1（U2はBOX2・U3はBOX3）→名前を入れる',
+  'D1［呼び出し］→USER1→BOX1（U2・U3も同じように）',
+  'ダイヤルをU1〜U3に回して、名前が出れば完了',
+];
+
+// ===== 画面を組み立てる =====
+const $ = (s) => document.querySelector(s);
+const badge = (u, i) => `<span class="badge${i ? ' alt' : ''}">${u}</span>`;
+const list = (arr, cls) => arr.length ? `<ol class="${cls || ''}">${arr.map((x) => `<li>${x}</li>`).join('')}</ol>` : '';
+const ulist = (arr) => arr.length ? `<ul>${arr.map((x) => `<li>${x}</li>`).join('')}</ul>` : '';
+
+$('#ucards').innerHTML = UMODES.map((u) =>
+  `<div class="ucard"><b>${u.id} ${u.name}</b><span class="v">${u.v}</span><span>${u.s}</span></div>`).join('');
+
+$('#tab-scene').innerHTML = SCENES.map((g) => `<h2>${g.group}</h2>` + g.items.map((s) => `
+  <details><summary>${s.u.map(badge).join('')}<span class="t">${s.t}</span></summary>
+  <div class="body"><h3>その場ですること</h3>${list(s.do, 'do')}${s.tips.length ? '<h3>ポイント</h3>' + ulist(s.tips) : ''}</div></details>`).join('')).join('')
+  + `<div class="reset">${RESET}</div>`;
+
+$('#tab-trouble').innerHTML = `<h2>困ったとき</h2>` + TROUBLES.map((s) => `
+  <details><summary><span class="t">${s.t}</span></summary>
+  <div class="body"><h3>直し方</h3>${list(s.do, 'do')}${s.tips.length ? '<h3>ポイント</h3>' + ulist(s.tips) : ''}</div></details>`).join('')
+  + `<div class="reset">${RESET}</div>`;
+
+$('#tab-settings').innerHTML = SETTINGS.map((s) => `<h2>${s.sec}</h2>
+  <table class="u4"><thead><tr><th>項目</th><th>U1</th><th>U2</th><th>U3</th></tr></thead><tbody>${s.rows.map((r) => {
+    const diff = r[0].startsWith(D);
+    return `<tr><td>${r[0]}</td>${r.slice(1).map((c) => `<td class="${diff ? 'diff' : ''}">${c}</td>`).join('')}</tr>`;
+  }).join('')}</tbody></table>`).join('')
+  + `<h2>カメラ全体（U1〜U3に登録されない）</h2><table class="kv"><tbody>${GLOBAL.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</tbody></table>`
+  + `<p class="note">${D}＝U1〜U3で値が違う項目。値は説明書と公式ページから決めた目安（撮って変えたら直す）。</p>`;
+
+$('#tab-ops').innerHTML = `<h2>ボタン</h2><table class="kv"><tbody>${OPS.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</tbody></table>
+  <div class="reset">${RESET}</div>
+  <h2>U1〜U3の登録</h2>${list(REGISTER, 'do')}
+  <p class="note">メニューの動かし方：MENU→左を2回押して上下でA〜Eを選ぶ→右を2回→上下で項目→右→上下で値→OK。</p>`;
+
+// ===== タブ（最後に開いたタブを覚える） =====
+function show(tab) {
+  document.querySelectorAll('nav button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+  document.querySelectorAll('main section').forEach((s) => { s.hidden = s.id !== 'tab-' + tab; });
+  try { localStorage.setItem('gr3-tab', tab); } catch (e) {}
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll('nav button').forEach((b) => b.addEventListener('click', () => show(b.dataset.tab)));
+try { const t = localStorage.getItem('gr3-tab'); if (t && document.getElementById('tab-' + t)) show(t); } catch (e) {}
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('./sw.js');
+}
+</script>
+</body>
+</html>
